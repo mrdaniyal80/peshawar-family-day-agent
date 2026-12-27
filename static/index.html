@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An AI agent that plans a timed, budgeted family day in Peshawar — checking hours, travel, costs and offer conditions, comparing two plans, and replanning when the day changes.">
+<title>Peshawar Family Day Agent — GDG BuildSprint 2026</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b6e4f'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8F%BA%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --green:#0b6e4f; --green-dark:#07402e; --green-2:#0e8a63; --green-soft:#e7f3ed;
+    --amber:#e8a13a; --amber-soft:#fdf3e0; --sand:#faf5ea; --bg:#f4f1e9;
+    --ink:#1a2a24; --muted:#5c6f68; --card:#fff; --line:#e4dccb; --red:#b3402e;
+    --shadow:0 1px 2px rgba(20,50,38,.05),0 8px 28px rgba(20,50,38,.08);
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Nastaliq Urdu",sans-serif;
+    background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  a{color:var(--green)}
+
+  /* ---------- Top bar ---------- */
+  .topbar{position:sticky;top:0;z-index:50;background:rgba(7,64,46,.96);backdrop-filter:blur(8px);
+    color:#fff;border-bottom:1px solid rgba(255,255,255,.14)}
+  .topbar-inner{max-width:1120px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .brand-mark{width:38px;height:38px;flex:none;border-radius:11px;display:grid;place-items:center;font-size:20px;
+    background:linear-gradient(145deg,var(--amber),#c97e1e);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+  .brand-name{font-weight:800;font-size:16px;letter-spacing:.2px;white-space:nowrap}
+  .brand-sub{font-size:11.5px;opacity:.78;white-space:nowrap}
+  .topbar-spacer{flex:1}
+  .pill{font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;white-space:nowrap;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35)}
+  .lang-btn{background:#fff;color:var(--green-dark);border:0;border-radius:999px;padding:7px 16px;
+    font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .lang-btn:hover{background:var(--amber-soft)}
+
+  /* ---------- Hero ---------- */
+  .hero{background:
+      radial-gradient(900px 340px at 85% -60px,rgba(232,161,58,.35),transparent 60%),
+      radial-gradient(700px 300px at -10% 110%,rgba(14,138,99,.5),transparent 60%),
+      linear-gradient(125deg,var(--green-dark),var(--green) 62%,#0d7a57);
+    color:#fff}
+  .hero-inner{max-width:1120px;margin:0 auto;padding:44px 20px 38px}
+  .hero h1{margin:0 0 12px;font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.4px;max-width:720px}
+  .hero h1 .accent{color:var(--amber)}
+  .hero p{margin:0;max-width:700px;font-size:16.5px;line-height:1.65;opacity:.94}
+  .hero-stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:14px;
+    padding:11px 16px;min-width:128px}
+  .stat b{display:block;font-size:20px;line-height:1.15}
+  .stat span{font-size:12px;opacity:.85}
+
+  /* ---------- Stepper ---------- */
+  .stepper-wrap{max-width:1120px;margin:-22px auto 0;padding:0 20px;position:relative;z-index:5}
+  .stepper{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}
+  .step{display:flex;gap:11px;align-items:flex-start;padding:16px 18px;border-right:1px solid var(--line)}
+  .step:last-child{border-right:0}
+  .step-num{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;
+    font-weight:800;font-size:14px;background:var(--green-soft);color:var(--green);
+    border:2px solid #cfe3d8;transition:all .3s}
+  .step.active .step-num{background:var(--green);color:#fff;border-color:var(--green)}
+  .step.done .step-num{background:var(--amber);color:#3a2703;border-color:var(--amber)}
+  .step b{display:block;font-size:14px}
+  .step span{font-size:12.5px;color:var(--muted);line-height:1.45}
+
+  main{max-width:1120px;margin:0 auto;padding:24px 20px 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:26px;margin-bottom:22px}
+  .card-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .card-icon{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;
+    font-size:19px;background:var(--green-soft)}
+  h2{margin:0;font-size:20px;letter-spacing:-.2px}
+  .card-sub{margin:0 0 18px 52px;color:var(--muted);font-size:14px;line-height:1.55}
+  h3{margin:0;font-size:17px}
+  .hidden{display:none!important}
+  .small{font-size:13px;color:var(--muted);line-height:1.55}
+
+  /* ---------- Form ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+  label.field{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:7px}
+  input[type=number],select,textarea{width:100%;padding:12px 13px;border:1.5px solid var(--line);
+    border-radius:12px;font-size:15.5px;background:#fff;color:var(--ink);font-family:inherit}
+  input[type=number]:focus,select:focus,textarea:focus{outline:none;border-color:var(--green-2);
+    box-shadow:0 0 0 3px rgba(14,138,99,.16)}
+  textarea{resize:vertical;line-height:1.55}
+  .budget-row{display:flex;align-items:center;gap:14px;margin-top:12px}
+  .budget-row input[type=range]{flex:1;accent-color:var(--green);height:6px;cursor:pointer}
+  .budget-val{font-weight:800;font-size:17px;color:var(--green);white-space:nowrap;min-width:96px;text-align:right}
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{position:relative}
+  .chip input{position:absolute;opacity:0;inset:0;cursor:pointer}
+  .chip span{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;
+    border:1.5px solid var(--line);background:var(--sand);font-size:14px;font-weight:600;cursor:pointer;
+    transition:all .15s;user-select:none}
+  .chip input:checked+span{background:var(--green);border-color:var(--green);color:#fff;
+    box-shadow:0 4px 12px rgba(11,110,79,.28)}
+  .chip input:focus-visible+span{outline:2px solid var(--amber);outline-offset:2px}
+
+  .btn{display:inline-flex;align-items:center;gap:9px;border:0;border-radius:13px;padding:14px 24px;
+    font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s}
+  .btn-primary{background:linear-gradient(135deg,var(--green-2),var(--green));color:#fff;
+    box-shadow:0 8px 20px rgba(11,110,79,.32)}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 11px 24px rgba(11,110,79,.36)}
+  .btn-ghost{background:#fff;color:var(--green);border:2px solid var(--green)}
+  .btn-ghost:hover{background:var(--green-soft)}
+  .btn-warn{background:linear-gradient(135deg,#f2b04c,var(--amber));color:#3a2703;
+    box-shadow:0 8px 20px rgba(232,161,58,.35)}
+  .btn-warn:hover{transform:translateY(-1px)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .row{display:flex;gap:13px;flex-wrap:wrap;align-items:center;margin-top:20px}
+  .spinner{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);
+    border-top-color:#fff;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .error-box{background:#fdf0ec;border:1px solid #f0c9bd;color:var(--red);border-radius:12px;
+    padding:13px 16px;margin-top:16px;font-size:14.5px;line-height:1.55}
+
+  /* ---------- Agent steps ---------- */
+  ol.steps{margin:0;padding:0;list-style:none;counter-reset:agent-step}
+  ol.steps li{position:relative;padding:9px 0 9px 44px;font-size:14.5px;line-height:1.6;
+    border-bottom:1px dashed var(--line)}
+  ol.steps li:last-child{border-bottom:0}
+  ol.steps li::before{counter-increment:agent-step;content:counter(agent-step);
+    position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;
+    display:grid;place-items:center;font-size:13px;font-weight:800;
+    background:var(--green-soft);color:var(--green);border:1.5px solid #cfe3d8}
+  .ai-note{background:linear-gradient(135deg,#eef7f2,#fdf6ec);border:1px solid #cfe6da;
+    border-radius:14px;padding:16px 18px;margin-top:16px;font-size:15px;line-height:1.65}
+
+  /* ---------- Plans ---------- */
+  .rec-banner{background:linear-gradient(120deg,var(--green-dark),var(--green));color:#fff;
+    border-radius:var(--radius);padding:22px 26px;margin-bottom:20px;box-shadow:var(--shadow)}
+  .rec-banner h2{color:#fff}
+  .rec-banner p{margin:8px 0 0;line-height:1.65;font-size:15px;opacity:.96}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:20px;align-items:start}
+  .plan{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:24px;position:relative}
+  .plan.rec{border-color:var(--green);box-shadow:0 0 0 4px rgba(11,110,79,.14),var(--shadow)}
+  .plan-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .plan-head h3{flex:1;min-width:180px;line-height:1.35}
+  .rec-tag{background:var(--green);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.6px;
+    border-radius:999px;padding:4px 12px;white-space:nowrap}
+  .plan-meta{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 4px}
+  .tag{font-size:12.5px;font-weight:600;background:var(--sand);border:1px solid var(--line);
+    border-radius:999px;padding:4px 11px;color:var(--muted)}
+  .tag.good{background:var(--green-soft);border-color:#cfe3d8;color:var(--green)}
+
+  /* Budget bar */
+  .budget{margin:16px 0 6px}
+  .budget-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .budget-total{font-size:23px;font-weight:850;letter-spacing:-.3px}
+  .budget-total .of{font-size:14px;font-weight:600;color:var(--muted)}
+  .budget-status{font-size:13px;font-weight:800;padding:4px 12px;border-radius:999px}
+  .budget-status.under{background:var(--green-soft);color:var(--green)}
+  .budget-status.over{background:#fdf0ec;color:var(--red)}
+  .bar{display:flex;height:13px;border-radius:999px;overflow:hidden;background:#eee7d6;margin-top:10px}
+  .bar i{display:block;height:100%}
+  .bar .seg-stops{background:var(--green-2)}
+  .bar .seg-travel{background:var(--amber)}
+  .bar .seg-home{background:#8a7a5c}
+  .bar .seg-free{background:repeating-linear-gradient(45deg,#e9e2cf,#e9e2cf 6px,#f4efe0 6px,#f4efe0 12px)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .savings{margin-top:11px;font-size:13.5px;font-weight:700;color:var(--green)}
+
+  /* Timeline */
+  .timeline{margin-top:18px;position:relative}
+  .timeline::before{content:"";position:absolute;left:17px;top:14px;bottom:14px;width:2.5px;
+    border-radius:2px;background:linear-gradient(180deg,var(--green-2),var(--amber))}
+  .stop{position:relative;padding:0 0 20px 52px}
+  .stop:last-child{padding-bottom:2px}
+  .stop-dot{position:absolute;left:0;top:0;width:37px;height:37px;border-radius:50%;
+    display:grid;place-items:center;font-size:17px;background:#fff;
+    border:2.5px solid var(--green-2);box-shadow:0 3px 9px rgba(20,50,38,.14);z-index:1}
+  .stop.done .stop-dot{border-color:var(--green);background:var(--green-soft)}
+  .stop-time{font-size:12.5px;font-weight:800;letter-spacing:.4px;color:var(--green);text-transform:uppercase}
+  .stop-name{font-size:16px;font-weight:750;line-height:1.35;margin:2px 0}
+  .stop-label{font-size:12px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.6px}
+  .done-tag{background:var(--green);color:#fff;font-size:11px;font-weight:800;border-radius:999px;
+    padding:2px 9px;vertical-align:2px;margin-left:6px}
+  .stop-meta{font-size:13.5px;color:var(--muted);line-height:1.65}
+  .stop-cost{font-size:13.5px;margin-top:3px}
+  .stop-cost b{color:var(--ink)}
+  .was{text-decoration:line-through;color:var(--muted)}
+  .offer{display:flex;gap:8px;align-items:flex-start;background:var(--green-soft);
+    border:1px solid #cfe3d8;border-radius:11px;padding:9px 12px;margin-top:9px;
+    font-size:13.5px;font-weight:650;color:var(--green-dark);line-height:1.5}
+  .travel-leg{position:relative;padding:0 0 20px 52px;font-size:13px;color:var(--muted)}
+  .travel-leg::before{content:"🚕";position:absolute;left:6px;top:-2px;font-size:15px;
+    background:var(--card);padding:2px 0;z-index:1}
+  .home-leg{border-top:1px dashed var(--line);margin-top:6px;padding-top:14px;
+    font-size:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  details.rejected{margin-top:16px;border:1px solid var(--line);border-radius:12px;background:var(--sand)}
+  details.rejected summary{cursor:pointer;padding:12px 15px;font-size:13.5px;font-weight:700;color:var(--muted)}
+  details.rejected ul{margin:0;padding:0 18px 14px 34px;font-size:13.5px;color:var(--muted);line-height:1.7}
+
+  /* ---------- Approve / replan ---------- */
+  .approve-card{border:2px dashed #bcd8ca;background:linear-gradient(180deg,#fff,#f4faf6)}
+  .approved-msg{background:var(--green-soft);border:1px solid #cfe3d8;border-radius:12px;
+    padding:13px 16px;margin-top:16px;font-size:14.5px;font-weight:650;color:var(--green-dark);line-height:1.6}
+  .change{display:flex;gap:11px;background:var(--amber-soft);border:1px solid #f0dcb4;
+    border-radius:13px;padding:13px 16px;margin:9px 0;font-size:14.5px;line-height:1.6}
+  .change .change-icon{flex:none;font-size:17px}
+  .replan-plan-wrap{max-width:680px;margin-top:18px}
+
+  footer{max-width:1120px;margin:0 auto;padding:18px 20px 40px;color:var(--muted);
+    font-size:13px;line-height:1.7;text-align:center}
+  .fade-in{animation:fadeUp .45s ease both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  @media (max-width:760px){
+    .stepper{grid-template-columns:1fr 1fr}
+    .step{border-bottom:1px solid var(--line)}
+    .step:nth-child(2){border-right:0}
+    .step:nth-child(3),.step:nth-child(4){border-bottom:0}
+    .card{padding:20px 17px}
+    .card-sub{margin-left:0}
+    .plan{padding:19px 16px}
+    .pill{display:none}
+    .brand-sub{display:none}
+    .btn{width:100%;justify-content:center}
+    .hero-inner{padding:34px 20px 32px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">🏺</div>
+      <div>
+        <div class="brand-name">Peshawar Family Day Agent</div>
+        <div class="brand-sub">GDG BuildSprint 2026 · Category 4</div>
+      </div>
+    </div>
+    <div class="topbar-spacer"></div>
+    <span class="pill">AI Agents for Local Experiences</span>
+    <button class="lang-btn" onclick="toggleLang()" id="langBtn">اردو / Roman Urdu</button>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <h1 id="heroTitle">A perfect family day in Peshawar, <span class="accent">planned by an agent.</span></h1>
+    <p id="tagline">One request → a timed, budgeted day out. The agent checks opening hours, travel
+       time, costs and every offer's real conditions, compares two complete plans with full
+       calculations, asks your approval — and replans halfway if the day changes.</p>
+    <div class="hero-stats">
+      <div class="stat"><b>33</b><span id="statPlaces">mock places &amp; offers checked</span></div>
+      <div class="stat"><b>2 plans</b><span id="statPlans">compared, with calculations</span></div>
+      <div class="stat"><b>5 stops</b><span id="statStops">timed, start to finish</span></div>
+      <div class="stat"><b>EN / اردو</b><span id="statLang">Roman Urdu bhi chalegi</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="stepper-wrap">
+  <div class="stepper" id="stepper">
+    <div class="step active" data-step="1"><div class="step-num">1</div>
+      <div><b id="step1t">Tell the agent</b><span id="step1s">Family, budget, needs</span></div></div>
+    <div class="step" data-step="2"><div class="step-num">2</div>
+      <div><b id="step2t">Compare two plans</b><span id="step2s">Costs, offers, reasons</span></div></div>
+    <div class="step" data-step="3"><div class="step-num">3</div>
+      <div><b id="step3t">You approve</b><span id="step3s">Nothing booked without you</span></div></div>
+    <div class="step" data-step="4"><div class="step-num">4</div>
+      <div><b id="step4t">Day changes? Replan</b><span id="step4s">Rain, closures — handled</span></div></div>
+  </div>
+</div>
+
+<main>
+  <!-- 1. Request -->
+  <section class="card" id="formCard">
+    <div class="card-head"><div class="card-icon">👨‍👩‍👧‍👦</div><h2 id="formTitle">Tell the agent about your family</h2></div>
+    <p class="card-sub" id="formSub">Who is coming, what you can spend, and what everyone needs.
+       The agent respects every limit — budget, young children, and a grandparent who cannot walk far.</p>
+    <div class="grid">
+      <div><label class="field" id="lAdults" for="adults">Adults</label>
+        <input id="adults" type="number" value="3" min="1" max="10"></div>
+      <div><label class="field" id="lChildren" for="children">Young children</label>
+        <input id="children" type="number" value="2" min="0" max="8"></div>
+      <div><label class="field" id="lGrand" for="grandparent">Grandparent (low walking)</label>
+        <select id="grandparent">
+          <option value="yes" selected id="grandYes">Yes — cannot walk far</option>
+          <option value="no" id="grandNo">No</option>
+        </select></div>
+      <div><label class="field" id="lBudget" for="budget">Budget (Rs)</label>
+        <input id="budget" type="number" value="8000" step="500" min="1000" max="50000"
+               oninput="syncBudget(this.value)"></div>
+    </div>
+    <div class="budget-row">
+      <span class="small">Rs 2,000</span>
+      <input type="range" id="budgetRange" min="2000" max="30000" step="500" value="8000"
+             oninput="syncBudget(this.value)" aria-label="Budget slider">
+      <span class="small">Rs 30,000</span>
+      <span class="budget-val" id="budgetVal">Rs 8,000</span>
+    </div>
+
+    <label class="field" style="margin-top:20px" id="lInterests">Interests</label>
+    <div class="chips" id="interests">
+      <label class="chip"><input type="checkbox" value="history" checked><span>🏛️ History</span></label>
+      <label class="chip"><input type="checkbox" value="kids" checked><span>🧒 Kids</span></label>
+      <label class="chip"><input type="checkbox" value="traditional" checked><span>🍢 Traditional food</span></label>
+      <label class="chip"><input type="checkbox" value="shopping"><span>🛍️ Shopping</span></label>
+      <label class="chip"><input type="checkbox" value="park"><span>🌳 Parks</span></label>
+      <label class="chip"><input type="checkbox" value="learning"><span>🔬 Learning</span></label>
+      <label class="chip"><input type="checkbox" value="dessert"><span>🍦 Desserts</span></label>
+    </div>
+
+    <label class="field" style="margin-top:20px" id="lMsg" for="message">Or write it your way (English / Roman Urdu / اردو)</label>
+    <textarea id="message" rows="2"
+      placeholder="e.g. Family of five, Rs 8,000, two young children, dada cannot walk far">Family of five, Rs 8,000, two young children, dada cannot walk far</textarea>
+
+    <div class="row">
+      <button class="btn btn-primary" onclick="makePlans()" id="planBtn">🤖 <span id="planBtnText">Agent, plan our day</span></button>
+      <button class="btn btn-ghost" onclick="runTest()" id="testBtn">▶ <span id="testBtnText">Run official test scenario</span></button>
+    </div>
+    <div class="error-box hidden" id="errorBox"></div>
+    <p class="small" style="margin:16px 0 0" id="mockNote">Mock data only: 33 fictional Peshawar
+       places/offers created for this event. No real bookings or payments happen.</p>
+  </section>
+
+  <!-- Agent steps -->
+  <section class="card hidden" id="stepsCard">
+    <div class="card-head"><div class="card-icon">🔎</div><h2 id="stepsTitle">How the agent worked</h2></div>
+    <p class="card-sub" id="stepsSub">Every check and decision, shown step by step — nothing hidden.</p>
+    <ol class="steps" id="steps"></ol>
+    <div class="ai-note hidden" id="aiNote"></div>
+  </section>
+
+  <!-- 2. Plans -->
+  <section class="hidden" id="plansSection">
+    <div class="rec-banner">
+      <h2 id="plansTitle">Two complete plans, compared</h2>
+      <p id="recReason"></p>
+    </div>
+    <div class="plans" id="plans"></div>
+
+    <!-- 3. Approve -->
+    <div class="card approve-card" style="margin-top:22px" id="approveCard">
+      <div class="card-head"><div class="card-icon">✋</div><h2 id="approveTitle">Your approval first</h2></div>
+      <p class="card-sub" id="approveSub">The agent will not book or pay for anything without you.
+         Approve the recommended plan to lock it in — then try the midday surprise.</p>
+      <div class="row" style="margin-top:0">
+        <button class="btn btn-primary" onclick="approve()" id="approveBtn">✅ <span id="approveBtnText">Approve recommended plan</span></button>
+        <button class="btn btn-warn hidden" onclick="replan()" id="replanBtn">🌧️ <span id="replanBtnText">Midday: rain starts + next venue closes early — replan!</span></button>
+      </div>
+      <div class="approved-msg hidden" id="approveMsg"></div>
+    </div>
+  </section>
+
+  <!-- 4. Replan -->
+  <section class="card hidden" id="replanSection">
+    <div class="card-head"><div class="card-icon">🌧️</div><h2 id="replanTitle">Revised plan — what changed and why</h2></div>
+    <p class="card-sub" id="replanSub">Completed stops stay done. The afternoon is rebuilt indoors,
+       inside the money and time that are left.</p>
+    <div id="changes"></div>
+    <div class="replan-plan-wrap" id="replanPlan"></div>
+    <div class="ai-note hidden" id="replanAi"></div>
+  </section>
+</main>
+
+<footer id="footer">
+  Peshawar Family Day Agent · GDG BuildSprint 2026 · Category 4: AI Agents for Local Experiences<br>
+  Built with Google AI Studio / Antigravity · Deployed on Google Cloud · All places, prices and offers are fictional mock data.
+</footer>
+
+<script>
+let state = {result:null, chosen:null, lang:'en', approved:false};
+const $ = id => document.getElementById(id);
+const rs = n => 'Rs ' + Number(n).toLocaleString('en-PK');
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------------- i18n ---------------- */
+const T = {
+  en:{
+    heroTitle:'A perfect family day in Peshawar, <span class="accent">planned by an agent.</span>',
+    tagline:'One request → a timed, budgeted day out. The agent checks opening hours, travel time, costs and every offer\'s real conditions, compares two complete plans with full calculations, asks your approval — and replans halfway if the day changes.',
+    statPlaces:'mock places & offers checked', statPlans:'compared, with calculations',
+    statStops:'timed, start to finish', statLang:'Roman Urdu bhi chalegi',
+    step1t:'Tell the agent', step1s:'Family, budget, needs',
+    step2t:'Compare two plans', step2s:'Costs, offers, reasons',
+    step3t:'You approve', step3s:'Nothing booked without you',
+    step4t:'Day changes? Replan', step4s:'Rain, closures — handled',
+    formTitle:'Tell the agent about your family',
+    formSub:'Who is coming, what you can spend, and what everyone needs. The agent respects every limit — budget, young children, and a grandparent who cannot walk far.',
+    lAdults:'Adults', lChildren:'Young children', lGrand:'Grandparent (low walking)',
+    grandYes:'Yes — cannot walk far', grandNo:'No', lBudget:'Budget (Rs)',
+    lInterests:'Interests', lMsg:'Or write it your way (English / Roman Urdu / اردو)',
+    planBtnText:'Agent, plan our day', testBtnText:'Run official test scenario',
+    mockNote:'Mock data only: 33 fictional Peshawar places/offers created for this event. No real bookings or payments happen.',
+    stepsTitle:'How the agent worked', stepsSub:'Every check and decision, shown step by step — nothing hidden.',
+    plansTitle:'Two complete plans, compared',
+    approveTitle:'Your approval first',
+    approveSub:'The agent will not book or pay for anything without you. Approve the recommended plan to lock it in — then try the midday surprise.',
+    approveBtnText:'Approve recommended plan',
+    replanBtnText:'Midday: rain starts + next venue closes early — replan!',
+    replanTitle:'Revised plan — what changed and why',
+    replanSub:'Completed stops stay done. The afternoon is rebuilt indoors, inside the money and time that are left.',
+    langBtn:'اردو / Roman Urdu',
+    planning:'Agent is planning…', replanning:'Agent is replanning…',
+    recommended:'RECOMMENDED', agentRecommends:'Agent recommends Plan',
+    stops:'stops', homeBy:'home by', walkingLoad:'walking load', lowWalking:'low walking ✓',
+    spare:'spare', over:'OVER budget', of:'of',
+    segStops:'Stops & food', segTravel:'Travel', segHome:'Ride home', segFree:'Spare',
+    saved:'saved through offers', rideHome:'Ride home', done:'done',
+    rejected:'What the agent rejected, and why', open:'open', walking:'walking',
+    indoor:'indoor · rain-safe', outdoor:'outdoor', travel:'travel', stopCost:'stop cost',
+    free:'Free', geminiSays:'Gemini says', agentSteps:'Agent steps',
+    approvedMsg:r=>`✅ Approved by you. Plan ${r} is locked in — nothing was booked or paid without your say-so. Now try the midday surprise:`,
+    error:'Something went wrong. Please check the values and try again.',
+    footer:'Peshawar Family Day Agent · GDG BuildSprint 2026 · Category 4: AI Agents for Local Experiences<br>Built with Google AI Studio / Antigravity · Deployed on Google Cloud · All places, prices and offers are fictional mock data.'
+  },
+  ur:{
+    heroTitle:'Peshawar mein family ka behtareen din, <span class="accent">agent ke plan ke sath.</span>',
+    tagline:'Aik request → waqt aur budget ke hisab se mukammal din ka plan. Agent opening hours, safar ka waqt, kharcha aur har offer ki asli shartein check karta hai, do plans calculation ke sath compare karta hai, aap ki manzoori leta hai — aur din badal jaye to dobara plan banata hai.',
+    statPlaces:'mock jagahain aur offers check hotay hain', statPlans:'calculation ke sath compare',
+    statStops:'waqt ke sath, shuru se aakhir tak', statLang:'English bhi chalegi',
+    step1t:'Agent ko batayein', step1s:'Family, budget, zarooratein',
+    step2t:'Do plans compare karein', step2s:'Kharcha, offers, wajahen',
+    step3t:'Aap manzoori dein', step3s:'Aap ke baghair kuch book nahi',
+    step4t:'Din badal jaye? Replan', step4s:'Barish, band jagah — sab handle',
+    formTitle:'Agent ko apni family ke baare mein batayein',
+    formSub:'Kon aa raha hai, kitna kharcha kar sakte hain, aur sab ki zarooratein kya hain. Agent har limit ka khayal rakhta hai — budget, chotay bachay, aur dada/dadi jo zyada chal nahi sakte.',
+    lAdults:'Baray (adults)', lChildren:'Chotay bachay', lGrand:'Dada/Dadi (kam chalna)',
+    grandYes:'Haan — zyada chal nahi sakte', grandNo:'Nahi', lBudget:'Budget (Rs)',
+    lInterests:'Pasand (interests)', lMsg:'Ya apnay alfaaz mein likhein (English / Roman Urdu / اردو)',
+    planBtnText:'Agent, hamara din plan karo', testBtnText:'Official test scenario chalayein',
+    mockNote:'Sirf mock data: is event ke liye banayi gayi 33 farzi Peshawar jagahain/offers. Koi asli booking ya payment nahi hoti.',
+    stepsTitle:'Agent ne kaisay kaam kiya', stepsSub:'Har check aur faisla, step by step — kuch chhupa nahi.',
+    plansTitle:'Do mukammal plans, compare kiye gaye',
+    approveTitle:'Pehle aap ki manzoori',
+    approveSub:'Agent aap ke baghair kuch book ya pay nahi karega. Recommended plan approve karein — phir dopahar wala surprise try karein.',
+    approveBtnText:'Recommended plan approve karein',
+    replanBtnText:'Dopahar: barish shuru + agli jagah jaldi band — replan karo!',
+    replanTitle:'Naya plan — kya badla aur kyun',
+    replanSub:'Jo stops ho gaye wo done rahenge. Dopahar ka plan andar (indoor) dobara banaya gaya hai, bache hue paisay aur waqt ke andar.',
+    langBtn:'English',
+    planning:'Agent plan bana raha hai…', replanning:'Agent dobara plan bana raha hai…',
+    recommended:'RECOMMENDED', agentRecommends:'Agent Plan recommend karta hai:',
+    stops:'stops', homeBy:'ghar wapsi', walkingLoad:'walking load', lowWalking:'kam chalna ✓',
+    spare:'bach gaye', over:'budget se zyada', of:'mein se',
+    segStops:'Stops aur khana', segTravel:'Safar', segHome:'Ghar wapsi', segFree:'Bache hue',
+    saved:'offers se bachat', rideHome:'Ghar wapsi', done:'done',
+    rejected:'Agent ne kya reject kiya, aur kyun', open:'open', walking:'chalna',
+    indoor:'indoor · barish mein safe', outdoor:'outdoor', travel:'safar', stopCost:'stop ka kharcha',
+    free:'Muft', geminiSays:'Gemini kehta hai', agentSteps:'Agent ke steps',
+    approvedMsg:r=>`✅ Aap ne approve kar diya. Plan ${r} lock ho gaya — aap ki manzoori ke baghair kuch book ya pay nahi hua. Ab dopahar wala surprise try karein:`,
+    error:'Kuch ghalat ho gaya. Values check karke dobara try karein.',
+    footer:'Peshawar Family Day Agent · GDG BuildSprint 2026 · Category 4: AI Agents for Local Experiences<br>Google AI Studio / Antigravity se banaya gaya · Google Cloud par deploy · Tamam jagahain, qeematain aur offers farzi mock data hain.'
+  }
+};
+const t = () => T[state.lang];
+
+function toggleLang(){
+  state.lang = state.lang === 'en' ? 'ur' : 'en';
+  const L = t();
+  $('heroTitle').innerHTML = L.heroTitle;
+  ['tagline','statPlaces','statPlans','statStops','statLang',
+   'step1t','step1s','step2t','step2s','step3t','step3s','step4t','step4s',
+   'formTitle','formSub','lAdults','lChildren','lGrand','grandYes','grandNo','lBudget',
+   'lInterests','lMsg','planBtnText','testBtnText','mockNote','stepsTitle','stepsSub',
+   'plansTitle','approveTitle','approveSub','approveBtnText','replanBtnText',
+   'replanTitle','replanSub','langBtn'].forEach(id => { if($(id)) $(id).textContent = L[id]; });
+  $('footer').innerHTML = L.footer;
+  if(state.result) renderResult(state.result, false);
+}
+
+/* ---------------- Form helpers ---------------- */
+function syncBudget(v){
+  const n = Math.max(0, Number(v) || 0);
+  $('budget').value = n;
+  $('budgetRange').value = Math.min(30000, Math.max(2000, n));
+  $('budgetVal').textContent = rs(n);
+}
+function payload(){
+  return {
+    adults:+$('adults').value, children:+$('children').value,
+    budget:+$('budget').value, grandparent:$('grandparent').value==='yes',
+    interests:[...document.querySelectorAll('#interests input:checked')].map(i=>i.value),
+    message:$('message').value
+  };
+}
+function setStep(n){
+  document.querySelectorAll('#stepper .step').forEach(el => {
+    const s = +el.dataset.step;
+    el.classList.toggle('done', s < n);
+    el.classList.toggle('active', s === n);
+    el.querySelector('.step-num').textContent = s < n ? '✓' : s;
+  });
+}
+function showError(msg){
+  const box = $('errorBox');
+  box.textContent = '⚠️ ' + msg;
+  box.classList.remove('hidden');
+}
+function hideError(){ $('errorBox').classList.add('hidden'); }
+
+/* ---------------- Rendering ---------------- */
+const CATEGORY_ICONS = {culture:'🏛️', food:'🍢', tea:'🍵', shopping:'🛍️',
+  activity:'🎡', park:'🌳', learning:'🔬', dessert:'🍦'};
+const iconFor = s => CATEGORY_ICONS[s.category] ||
+  (/ice cream|dessert/i.test(s.name) ? '🍦' : /tea|kahwa/i.test(s.name) ? '🍵' : '📍');
+
+function stopHtml(s){
+  const L = t();
+  return `<div class="stop ${s.done?'done':''}">
+    <div class="stop-dot">${s.done ? '✅' : iconFor(s)}</div>
+    <div class="stop-time">${esc(s.start_label)} – ${esc(s.end_label)}</div>
+    <div class="stop-name">${esc(s.name)}${s.done?`<span class="done-tag">${L.done}</span>`:''}</div>
+    <div class="stop-label">${esc(s.label)} · ${esc(s.area)}</div>
+    <div class="stop-meta">${L.open} ${esc(s.open_label)} · ★ ${esc(s.rating)} ·
+      ${L.walking}: ${esc(s.walking)} · ${s.indoor ? L.indoor : L.outdoor}</div>
+    <div class="stop-cost">${L.stopCost}: <b>${s.cost ? rs(s.cost) : L.free}</b>
+      ${s.discount ? `<span class="was">${rs(s.gross)}</span>` : ''}</div>
+    ${s.offer_note ? `<div class="offer"><span>🎟️</span><span>${esc(s.offer_note)}</span></div>` : ''}
+  </div>`;
+}
+
+function planHtml(plan, recommended){
+  const L = t();
+  const stopsCost = plan.stops.reduce((a,s)=>a+s.cost,0);
+  const travelCost = plan.stops.reduce((a,s)=>a+s.travel_fare,0);
+  const saved = plan.stops.reduce((a,s)=>a+(s.discount||0),0);
+  const total = Math.max(plan.total_cost, plan.budget, 1);
+  const pct = v => Math.max(0, Math.min(100, v/total*100)).toFixed(1);
+  const sparePct = plan.within_budget ? pct(plan.remaining) : 0;
+  const legs = plan.stops.map(s =>
+    `<div class="travel-leg">${s.travel_minutes} min ${L.travel} · ${s.travel_km} km · <b>${rs(s.travel_fare)}</b></div>`
+    + stopHtml(s)).join('');
+  return `<article class="plan ${recommended?'rec':''}">
+    <div class="plan-head">
+      <h3>${esc(plan.title)}</h3>
+      ${recommended ? `<span class="rec-tag">★ ${L.recommended}</span>` : ''}
+    </div>
+    <div class="plan-meta">
+      <span class="tag">📍 ${plan.stops.length} ${L.stops}</span>
+      <span class="tag">🏠 ${L.homeBy} ${esc(plan.finish_label)}</span>
+      <span class="tag ${plan.walking_load===0?'good':''}">🚶 ${L.walkingLoad}: ${plan.walking_load}${plan.walking_load===0?' · '+L.lowWalking:''}</span>
+    </div>
+    <div class="budget">
+      <div class="budget-top">
+        <span class="budget-total">${rs(plan.total_cost)} <span class="of">${L.of} ${rs(plan.budget)}</span></span>
+        <span class="budget-status ${plan.within_budget?'under':'over'}">
+          ${plan.within_budget ? '✓ ' + rs(plan.remaining) + ' ' + L.spare
+                               : '⚠️ ' + rs(-plan.remaining) + ' ' + L.over}</span>
+      </div>
+      <div class="bar" role="img" aria-label="Budget breakdown">
+        <i class="seg-stops" style="width:${pct(stopsCost)}%"></i>
+        <i class="seg-travel" style="width:${pct(travelCost)}%"></i>
+        <i class="seg-home" style="width:${pct(plan.home_fare)}%"></i>
+        ${sparePct ? `<i class="seg-free" style="width:${sparePct}%"></i>` : ''}
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--green-2)"></i>${L.segStops} ${rs(stopsCost)}</span>
+        <span><i style="background:var(--amber)"></i>${L.segTravel} ${rs(travelCost)}</span>
+        <span><i style="background:#8a7a5c"></i>${L.segHome} ${rs(plan.home_fare)}</span>
+        ${plan.within_budget && plan.remaining ? `<span><i style="background:#e9e2cf"></i>${L.segFree} ${rs(plan.remaining)}</span>` : ''}
+      </div>
+      ${saved ? `<div class="savings">🎉 ${rs(saved)} ${L.saved}</div>` : ''}
+    </div>
+    <div class="timeline">${legs}</div>
+    <div class="home-leg"><span>🏠 ${L.rideHome}: ${plan.home_minutes} min</span><b>${rs(plan.home_fare)}</b></div>
+    ${plan.rejected && plan.rejected.length ? `<details class="rejected">
+      <summary>🚫 ${L.rejected} (${plan.rejected.length})</summary>
+      <ul>${plan.rejected.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
+  </article>`;
+}
+
+function renderResult(result, scroll = true){
+  state.result = result;
+  state.chosen = result.plans[result.recommended==='A' ? 0 : 1];
+  $('stepsCard').classList.remove('hidden');
+  $('stepsCard').classList.add('fade-in');
+  $('steps').innerHTML = state.chosen.steps.map(s=>`<li>${esc(s)}</li>`).join('');
+  if(result.ai_note){
+    $('aiNote').classList.remove('hidden');
+    $('aiNote').innerHTML = `✨ <b>${t().geminiSays}:</b> ${esc(result.ai_note)}`;
+  } else $('aiNote').classList.add('hidden');
+  $('plansSection').classList.remove('hidden');
+  $('plansSection').classList.add('fade-in');
+  $('recReason').innerHTML =
+    `<b>${t().agentRecommends} ${esc(result.recommended)}.</b> ${esc(result.recommendation_reason)}`;
+  $('plans').innerHTML = result.plans
+    .map((p,i)=>planHtml(p, result.recommended===(i===0?'A':'B'))).join('');
+  if(!state.approved){
+    $('replanSection').classList.add('hidden');
+    $('replanBtn').classList.add('hidden');
+    $('approveBtn').disabled = false;
+    $('approveMsg').classList.add('hidden');
+    setStep(2);
+  }
+  if(scroll) $('stepsCard').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ---------------- Actions ---------------- */
+async function postJson(url, body){
+  const r = await fetch(url, {method:'POST',
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok || data.error) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+
+async function makePlans(){
+  hideError();
+  state.approved = false;
+  const btn = $('planBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> ${t().planning}`;
+  try{
+    renderResult(await postJson('/api/plan', payload()));
+  }catch(e){
+    showError(t().error + ' (' + e.message + ')');
+  }finally{
+    btn.disabled = false;
+    btn.innerHTML = `🤖 <span id="planBtnText">${t().planBtnText}</span>`;
+  }
+}
+
+async function runTest(){
+  $('adults').value = 3; $('children').value = 2;
+  $('grandparent').value = 'yes';
+  syncBudget(8000);
+  document.querySelectorAll('#interests input').forEach(i =>
+    i.checked = ['history','kids','traditional'].includes(i.value));
+  $('message').value = 'Family of five, Rs 8,000, two young children, dada cannot walk far';
+  await makePlans();
+  if(state.result){ approve(); await replan(); }
+}
+
+function approve(){
+  if(!state.result) return;
+  state.approved = true;
+  $('approveBtn').disabled = true;
+  const msg = $('approveMsg');
+  msg.textContent = t().approvedMsg(state.result.recommended);
+  msg.classList.remove('hidden');
+  $('replanBtn').classList.remove('hidden');
+  setStep(3);
+}
+
+async function replan(){
+  if(!state.result || !state.chosen) return;
+  const btn = $('replanBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> ${t().replanning}`;
+  try{
+    const data = await postJson('/api/replan', {
+      family: state.result.family, budget: state.result.budget,
+      plan: state.chosen, done_count: 2, interests: payload().interests
+    });
+    $('replanSection').classList.remove('hidden');
+    $('replanSection').classList.add('fade-in');
+    $('changes').innerHTML =
+      data.changes.map(c=>`<div class="change"><span class="change-icon">🔄</span><span>${esc(c)}</span></div>`).join('')
+      + `<details class="rejected" style="margin-top:14px"><summary>🔎 ${t().agentSteps}</summary>
+           <ol class="steps" style="padding:6px 16px 12px">${data.plan.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+         </details>`;
+    $('replanPlan').innerHTML = planHtml(data.plan, true);
+    if(data.ai_note){
+      $('replanAi').classList.remove('hidden');
+      $('replanAi').innerHTML = `✨ <b>${t().geminiSays}:</b> ${esc(data.ai_note)}`;
+    } else $('replanAi').classList.add('hidden');
+    setStep(4);
+    $('replanSection').scrollIntoView({behavior:'smooth', block:'start'});
+  }catch(e){
+    showError(t().error + ' (' + e.message + ')');
+  }finally{
+    btn.disabled = false;
+    btn.innerHTML = `🌧️ <span id="replanBtnText">${t().replanBtnText}</span>`;
+  }
+}
+
+syncBudget(8000);
+</script>
+</body>
+</html>
