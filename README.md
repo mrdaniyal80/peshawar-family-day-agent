@@ -122,6 +122,12 @@ app URL, public GitHub repo with this README, 2–3 minute demo video showing
 the app at its Google Cloud URL, and the screenshots ZIP. Test all links in
 an Incognito window before submitting.
 
+
+## Submission links
+
+- Google Cloud Project ID: `fit-scheme-nc62s`
+- GitHub repository: https://github.com/mrdaniyal80/peshawar-family-day-agent
+
 ## Credits
 
 Built for GDG BuildSprint 2026. Python standard library only for the core;
