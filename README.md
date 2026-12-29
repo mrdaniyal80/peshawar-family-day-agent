@@ -126,6 +126,7 @@ an Incognito window before submitting.
 ## Submission links
 
 - Google Cloud Project ID: `fit-scheme-nc62s`
+- Live app: https://peshawar-family-day-agent-655725784625.asia-south1.run.app/
 - GitHub repository: https://github.com/mrdaniyal80/peshawar-family-day-agent
 
 ## Credits
